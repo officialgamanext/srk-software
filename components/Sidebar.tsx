@@ -33,7 +33,8 @@ import {
   UserCheck,
   QrCode,
   Calendar,
-  CreditCard
+  CreditCard,
+  Award
 } from "lucide-react";
 
 export default function Sidebar() {
@@ -42,6 +43,7 @@ export default function Sidebar() {
   const [stockManagerOpen, setStockManagerOpen] = useState(true);
   const [discountManagerOpen, setDiscountManagerOpen] = useState(true);
   const [employeeManagerOpen, setEmployeeManagerOpen] = useState(true);
+  const [salesManagerOpen, setSalesManagerOpen] = useState(true);
   const [productCount, setProductCount] = useState<number | null>(null);
   const [categoryCount, setCategoryCount] = useState<number | null>(null);
   const [variantCount, setVariantCount] = useState<number | null>(null);
@@ -49,6 +51,7 @@ export default function Sidebar() {
   const [warehouseCount, setWarehouseCount] = useState<number | null>(null);
   const [discountCount, setDiscountCount] = useState<number | null>(null);
   const [employeeCount, setEmployeeCount] = useState<number | null>(null);
+  const [salesCount, setSalesCount] = useState<number | null>(null);
 
   // Subscribe to count updates from Firestore
   useEffect(() => {
@@ -59,6 +62,7 @@ export default function Sidebar() {
     let unsubWarehouses: () => void = () => {};
     let unsubDiscounts: () => void = () => {};
     let unsubEmployees: () => void = () => {};
+    let unsubSales: () => void = () => {};
 
     try {
       unsubProd = onSnapshot(collection(db, "products"), (snap) => {
@@ -88,6 +92,10 @@ export default function Sidebar() {
       unsubEmployees = onSnapshot(collection(db, "employees"), (snap) => {
         setEmployeeCount(snap.size);
       }, (err) => console.warn("Employees listener notice:", err));
+
+      unsubSales = onSnapshot(collection(db, "sales"), (snap) => {
+        setSalesCount(snap.size);
+      }, (err) => console.warn("Sales listener notice:", err));
     } catch (e) {
       console.warn("Firestore listeners error:", e);
     }
@@ -100,6 +108,7 @@ export default function Sidebar() {
       unsubWarehouses();
       unsubDiscounts();
       unsubEmployees();
+      unsubSales();
     };
   }, []);
 
@@ -125,6 +134,11 @@ export default function Sidebar() {
 
   const isEmployeeManagerActive = 
     isActive("/employees");
+
+  const isSalesManagerActive = 
+    isActive("/pos") || 
+    isActive("/sales") || 
+    isActive("/orders");
 
   return (
     <aside className="w-56 shrink-0 border-r border-zinc-200 bg-white flex flex-col justify-between h-full text-xs select-none">
@@ -536,6 +550,98 @@ export default function Sidebar() {
         {/* Section Divider */}
         <div className="my-2 border-t border-zinc-200/80" />
 
+        {/* Sales Manager Accordion */}
+        <div className="pt-0.5">
+          <button
+            type="button"
+            onClick={() => setSalesManagerOpen(!salesManagerOpen)}
+            className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 font-medium cursor-pointer transition-all ${
+              isSalesManagerActive
+                ? "text-zinc-900 bg-zinc-50/70"
+                : "text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900"
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <Receipt className={`h-4 w-4 shrink-0 ${isSalesManagerActive ? "text-emerald-600" : "text-zinc-500"}`} />
+              <span className="font-medium">Sales Manager</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span 
+                suppressHydrationWarning 
+                className="text-[10px] text-zinc-600 font-mono font-medium bg-zinc-100 px-1.5 py-0.2 rounded border border-zinc-200"
+              >
+                {salesCount !== null ? salesCount : "—"}
+              </span>
+              {salesManagerOpen ? (
+                <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5 text-zinc-400" />
+              )}
+            </div>
+          </button>
+
+          {salesManagerOpen && (
+            <div className="mt-1 pl-6 pr-1 space-y-0.5 border-l-2 border-zinc-100 ml-4 animate-fadeIn">
+              {/* POS Billing Terminal */}
+              <Link
+                href="/pos"
+                className={`flex items-center justify-between rounded-md px-2 py-1.5 cursor-pointer transition-colors ${
+                  isActive("/pos")
+                    ? "bg-zinc-100 text-zinc-900 font-semibold"
+                    : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className={`h-3.5 w-3.5 shrink-0 ${isActive("/pos") ? "text-emerald-700" : "text-zinc-400"}`} />
+                  <span>POS Terminal</span>
+                </div>
+                <span className="rounded bg-emerald-100 text-emerald-800 px-1 py-0.2 text-[9px] font-mono font-bold">
+                  BILLING
+                </span>
+              </Link>
+
+              {/* Settled Bills / Sales */}
+              <Link
+                href="/sales"
+                className={`flex items-center justify-between rounded-md px-2 py-1.5 cursor-pointer transition-colors ${
+                  isActive("/sales") || isActive("/orders")
+                    ? "bg-zinc-100 text-zinc-900 font-semibold"
+                    : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Receipt className={`h-3.5 w-3.5 shrink-0 ${isActive("/sales") || isActive("/orders") ? "text-emerald-700" : "text-zinc-400"}`} />
+                  <span>Sales & Invoices</span>
+                </div>
+                <span 
+                  suppressHydrationWarning 
+                  className="text-[10px] text-zinc-600 font-mono font-medium bg-zinc-100 px-1.5 py-0.2 rounded border border-zinc-200"
+                >
+                  {salesCount !== null ? salesCount : "—"}
+                </span>
+              </Link>
+
+              {/* Employee Sales */}
+              <Link
+                href="/sales/employee-sales"
+                className={`flex items-center justify-between rounded-md px-2 py-1.5 cursor-pointer transition-colors ${
+                  isActive("/sales/employee-sales")
+                    ? "bg-zinc-100 text-zinc-900 font-semibold"
+                    : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <Award className={`h-3.5 w-3.5 shrink-0 ${isActive("/sales/employee-sales") ? "text-purple-700" : "text-zinc-400"}`} />
+                  <span>Employee Sales</span>
+                </div>
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* Section Divider */}
+        <div className="my-2 border-t border-zinc-200/80" />
+
         {/* Retail Operations & Locations */}
         <div className="space-y-0.5">
           {/* Stores */}
@@ -578,35 +684,6 @@ export default function Sidebar() {
             >
               {warehouseCount !== null ? warehouseCount : "—"}
             </span>
-          </Link>
-
-          <Link
-            href="/pos"
-            className={`flex items-center justify-between rounded-md px-2.5 py-1.5 font-medium cursor-pointer transition-colors ${
-              isActive("/pos")
-                ? "bg-zinc-100 text-zinc-900 font-semibold"
-                : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <ShoppingCart className="h-4 w-4 text-zinc-500" />
-              <span>POS Terminal</span>
-            </div>
-            <span className="rounded bg-emerald-50 text-emerald-700 border border-emerald-200 px-1 text-[9px] font-semibold">
-              NEW
-            </span>
-          </Link>
-
-          <Link
-            href="/orders"
-            className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 font-medium cursor-pointer transition-colors ${
-              isActive("/orders")
-                ? "bg-zinc-100 text-zinc-900 font-semibold"
-                : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
-            }`}
-          >
-            <Receipt className="h-4 w-4 text-zinc-500" />
-            <span>Orders & Bills</span>
           </Link>
 
           <Link
