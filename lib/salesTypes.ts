@@ -89,3 +89,20 @@ export function formatCurrency(amount: number): string {
     maximumFractionDigits: 2,
   }).format(amount || 0);
 }
+
+// Deep sanitize any object or array to remove 'undefined' values before Firestore addDoc/setDoc/updateDoc
+export function sanitizeForFirestore<T>(data: T): T {
+  if (data === undefined) return null as any;
+  if (data === null || typeof data !== "object") return data;
+  if (Array.isArray(data)) {
+    return data.map((item) => sanitizeForFirestore(item)) as any;
+  }
+  const cleaned: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (value !== undefined) {
+      cleaned[key] = sanitizeForFirestore(value);
+    }
+  }
+  return cleaned as T;
+}
+

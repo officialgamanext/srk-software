@@ -26,7 +26,8 @@ import {
   SettledBill, 
   PaymentSplit, 
   generateBillNumber, 
-  formatCurrency 
+  formatCurrency,
+  sanitizeForFirestore
 } from "@/lib/salesTypes";
 import { printThermalReceipt, printA4Invoice } from "@/lib/printReceipt";
 import { 
@@ -500,44 +501,71 @@ export default function PosBillingView() {
     setSettlingBill(true);
     try {
       const billNo = generateBillNumber();
+
+      // Clean customer object to ensure no undefined fields
+      const cleanCustomer = selectedCustomer
+        ? {
+            id: selectedCustomer.id || "",
+            customerCode: selectedCustomer.customerCode || "",
+            customerName: selectedCustomer.customerName || "Customer",
+            mobile: selectedCustomer.mobile || "",
+            city: selectedCustomer.city || "",
+            address: selectedCustomer.address || "",
+            email: selectedCustomer.email || "",
+          }
+        : null;
+
+      // Clean items to ensure no undefined fields
+      const cleanItems = cartItems.map((item) => ({
+        id: item.id || `item_${Date.now()}`,
+        productId: item.productId || "",
+        variantId: item.variantId || "",
+        title: item.title || "Product Item",
+        barcode: item.barcode || "",
+        sku: item.sku || "",
+        categoryName: item.categoryName || "General",
+        price: Number(item.price) || 0,
+        quantity: Number(item.quantity) || 1,
+        discount: Number(item.discount) || 0,
+        total: Number(item.total) || 0,
+        gstRate: Number(item.gstRate) || 5,
+        employeeDocId: item.employeeDocId || "",
+        employeeId: item.employeeId || "",
+        employeeName: item.employeeName || "",
+        employeeRole: item.employeeRole || "Staff",
+      }));
+
       const newBill: SettledBill = {
         id: "",
         billNo,
         date: new Date().toISOString(),
         timestamp: Date.now(),
-        customer: selectedCustomer
-          ? {
-              id: selectedCustomer.id,
-              customerCode: selectedCustomer.customerCode,
-              customerName: selectedCustomer.customerName,
-              mobile: selectedCustomer.mobile,
-              city: selectedCustomer.city,
-              address: selectedCustomer.address,
-              email: selectedCustomer.email,
-            }
-          : null,
-        items: cartItems,
-        itemCount: cartItems.length,
+        customer: cleanCustomer,
+        items: cleanItems,
+        itemCount: cleanItems.length,
         totalQuantity,
-        subtotal,
-        discountAmount,
-        couponCode: appliedCoupon?.code,
-        couponName: appliedCoupon?.name,
-        taxAmount,
-        totalAmount: finalTotal,
+        subtotal: Number(subtotal) || 0,
+        discountAmount: Number(discountAmount) || 0,
+        couponCode: appliedCoupon?.code || "",
+        couponName: appliedCoupon?.name || "",
+        taxAmount: Number(taxAmount) || 0,
+        totalAmount: Number(finalTotal) || 0,
         paymentMethod,
-        paymentSplit: paymentMethod === "split" ? splitPayment : undefined,
+        paymentSplit: paymentMethod === "split" ? splitPayment : { cash: finalTotal, upi: 0, card: 0 },
         status: "completed",
-        notes: billNotes,
+        notes: billNotes || "",
         store: "Secunderabad Outlet",
         createdAt: new Date().toISOString(),
       };
 
-      // Save to Firestore 'sales' collection
-      const docRef = await addDoc(collection(db, "sales"), {
+      // Fully sanitize payload to guarantee no 'undefined' reaches Firestore addDoc
+      const payloadToSave = sanitizeForFirestore({
         ...newBill,
         serverCreated: serverTimestamp(),
       });
+
+      // Save to Firestore 'sales' collection
+      const docRef = await addDoc(collection(db, "sales"), payloadToSave);
       newBill.id = docRef.id;
 
       // If originated from draft, remove it from drafts
@@ -609,7 +637,7 @@ export default function PosBillingView() {
         entryDate: new Date().toISOString().split("T")[0],
       };
 
-      const docRef = await addDoc(collection(db, "customers"), payload);
+      const docRef = await addDoc(collection(db, "customers"), sanitizeForFirestore(payload));
       const createdCustomer: CustomerItem = {
         id: docRef.id,
         ...payload,
